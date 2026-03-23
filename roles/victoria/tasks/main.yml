@@ -1,0 +1,34 @@
+---
+- name: Ensure VictoriaMetrics directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ victoria_base_dir }}"
+    - "{{ victoria_base_dir }}/data"
+    - "{{ victoria_base_dir }}/scrape"
+
+- name: Render VictoriaMetrics scrape configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ victoria_base_dir }}/scrape/prometheus.yml"
+    mode: "0644"
+
+- name: Ensure VictoriaMetrics container is running
+  community.docker.docker_container:
+    name: "{{ victoria_container_name }}"
+    image: "{{ victoria_image }}"
+    pull: true
+    command:
+      - -storageDataPath=/victoria-metrics-data
+      - -promscrape.config=/etc/victoria/prometheus.yml
+    restart_policy: unless-stopped
+    volumes:
+      - "{{ victoria_base_dir }}/data:/victoria-metrics-data"
+      - "{{ victoria_base_dir }}/scrape/prometheus.yml:/etc/victoria/prometheus.yml:ro"
+    ports:
+      - "{{ victoria_port }}:8428"
+    networks:
+      - name: "{{ observability_stack_network }}"
+    state: started

@@ -1,0 +1,32 @@
+---
+- name: Ensure Tempo directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ tempo_base_dir }}"
+    - "{{ tempo_base_dir }}/data"
+
+- name: Render Tempo configuration
+  ansible.builtin.template:
+    src: tempo.yml.j2
+    dest: "{{ tempo_base_dir }}/tempo.yml"
+    mode: "0644"
+
+- name: Ensure Tempo container is running
+  community.docker.docker_container:
+    name: "{{ tempo_container_name }}"
+    image: "{{ tempo_image }}"
+    pull: true
+    command:
+      - -config.file=/etc/tempo.yaml
+    restart_policy: unless-stopped
+    volumes:
+      - "{{ tempo_base_dir }}/tempo.yml:/etc/tempo.yaml:ro"
+      - "{{ tempo_base_dir }}/data:/var/tempo"
+    ports:
+      - "{{ tempo_port }}:3200"
+    networks:
+      - name: "{{ observability_stack_network }}"
+    state: started

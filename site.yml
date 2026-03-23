@@ -3,6 +3,24 @@
   hosts: observability
   become: true
   gather_facts: true
+  vars:
+    observability_stack_targets: "{{ observability_stack_targets | default(['grafana', 'loki', 'tempo', 'victoria']) }}"
+    observability_stack_network: "{{ observability_stack_network | default('observasbility') }}"
 
   roles:
-    - role: observability_stack
+    - role: docker_base
+      tags: ["docker", "base"]
+    - role: docker_network
+      tags: ["docker", "network"]
+    - role: grafana
+      when: "'grafana' in observability_stack_targets"
+      tags: ["grafana"]
+    - role: loki
+      when: "'loki' in observability_stack_targets"
+      tags: ["loki"]
+    - role: tempo
+      when: "'tempo' in observability_stack_targets"
+      tags: ["tempo"]
+    - role: victoria
+      when: "'victoria' in observability_stack_targets"
+      tags: ["victoria"]

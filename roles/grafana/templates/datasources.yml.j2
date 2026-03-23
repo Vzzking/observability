@@ -1,0 +1,16 @@
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy
+    url: {{ grafana_loki_url }}
+    isDefault: true
+  - name: Tempo
+    type: tempo
+    access: proxy
+    url: {{ grafana_tempo_url }}
+  - name: VictoriaMetrics
+    type: prometheus
+    access: proxy
+    url: {{ grafana_victoria_url }}

@@ -1,0 +1,5 @@
+---
+victoria_container_name: victoria
+victoria_image: "victoriametrics/victoria-metrics:latest"
+victoria_port: 8428
+victoria_base_dir: /opt/observability/victoria

@@ -10,6 +10,16 @@ on:
         options:
           - test
           - prod
+      host_limit:
+        description: "Optional host limit, example: host-test-1"
+        type: string
+        required: false
+        default: ""
+      run_tags:
+        description: "Optional tags, example: grafana or network,grafana"
+        type: string
+        required: false
+        default: ""
 
 jobs:
   deploy:
@@ -21,37 +31,59 @@ jobs:
       TARGET_HOSTS_JSON: ${{ inputs.environment == 'test' && secrets.TEST_HOSTS_JSON || secrets.PROD_HOSTS_JSON }}
       ANSIBLE_SSH_PRIVATE_KEY: ${{ secrets.ANSIBLE_SSH_PRIVATE_KEY }}
       ANSIBLE_REMOTE_USER: ${{ secrets.ANSIBLE_REMOTE_USER }}
+      GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+      ANSIBLE_LIMIT: ${{ inputs.host_limit }}
+      ANSIBLE_TAGS: ${{ inputs.run_tags }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
+      - name: Deploy from Docker container
         run: |
-          python -m pip install --upgrade pip
-          pip install ansible-core pre-commit
-          ansible-galaxy collection install -r requirements.yml
+          docker run --rm \
+            -v "$PWD:/workspace" \
+            -w /workspace \
+            -e ANSIBLE_HOST_KEY_CHECKING \
+            -e TARGET_INVENTORY_PATH \
+            -e TARGET_HOSTS_JSON \
+            -e ANSIBLE_REMOTE_USER \
+            -e ANSIBLE_SSH_PRIVATE_KEY \
+            -e GRAFANA_ADMIN_PASSWORD \
+            -e ANSIBLE_LIMIT \
+            -e ANSIBLE_TAGS \
+            python:3.12-slim \
+            /bin/sh -c '
+              set -e
+              apt-get update
+              apt-get install -y --no-install-recommends openssh-client git
+              rm -rf /var/lib/apt/lists/*
 
-      - name: Run pre-commit checks
-        run: pre-commit run --all-files
+              python -m pip install --upgrade pip
+              pip install ansible-core pre-commit
+              ansible-galaxy collection install -r requirements.yml
 
-      - name: Prepare SSH key
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s' "$ANSIBLE_SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
+              pre-commit run --all-files
 
-      - name: Render dynamic inventory
-        run: python3 scripts/render_inventory.py
+              mkdir -p ~/.ssh
+              printf "%s" "$ANSIBLE_SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+              chmod 600 ~/.ssh/id_rsa
 
-      - name: Run Ansible playbook
-        run: |
-          ansible-playbook \
-            -i "$TARGET_INVENTORY_PATH" \
-            -e "target_env=${{ inputs.environment }}" \
-            -e "ansible_user=$ANSIBLE_REMOTE_USER" \
-            site.yml
+              python3 scripts/render_inventory.py
+
+              LIMIT_ARG=""
+              TAGS_ARG=""
+              if [ -n "$ANSIBLE_LIMIT" ]; then
+                LIMIT_ARG="--limit $ANSIBLE_LIMIT"
+              fi
+              if [ -n "$ANSIBLE_TAGS" ]; then
+                TAGS_ARG="--tags $ANSIBLE_TAGS"
+              fi
+
+              ansible-playbook \
+                -i "$TARGET_INVENTORY_PATH" \
+                -e "target_env=${{ inputs.environment }}" \
+                -e "ansible_user=$ANSIBLE_REMOTE_USER" \
+                $LIMIT_ARG \
+                $TAGS_ARG \
+                site.yml
+            '

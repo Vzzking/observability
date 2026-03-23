@@ -1,0 +1,10 @@
+---
+grafana_container_name: grafana
+grafana_image: "grafana/grafana:latest"
+grafana_port: 3000
+grafana_base_dir: /opt/observability/grafana
+grafana_admin_user: admin
+grafana_admin_password: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') | default('changeme', true) }}"
+grafana_loki_url: "http://loki:3100"
+grafana_tempo_url: "http://tempo:3200"
+grafana_victoria_url: "http://victoria:8428"

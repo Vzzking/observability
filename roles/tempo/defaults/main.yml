@@ -1,0 +1,5 @@
+---
+tempo_container_name: tempo
+tempo_image: "grafana/tempo:latest"
+tempo_port: 3200
+tempo_base_dir: /opt/observability/tempo

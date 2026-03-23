@@ -1,0 +1,32 @@
+---
+- name: Ensure Loki directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ loki_base_dir }}"
+    - "{{ loki_base_dir }}/data"
+
+- name: Render Loki configuration
+  ansible.builtin.template:
+    src: loki-config.yml.j2
+    dest: "{{ loki_base_dir }}/config.yml"
+    mode: "0644"
+
+- name: Ensure Loki container is running
+  community.docker.docker_container:
+    name: "{{ loki_container_name }}"
+    image: "{{ loki_image }}"
+    pull: true
+    command:
+      - -config.file=/etc/loki/config.yml
+    restart_policy: unless-stopped
+    volumes:
+      - "{{ loki_base_dir }}/config.yml:/etc/loki/config.yml:ro"
+      - "{{ loki_base_dir }}/data:/loki"
+    ports:
+      - "{{ loki_port }}:3100"
+    networks:
+      - name: "{{ observability_stack_network }}"
+    state: started

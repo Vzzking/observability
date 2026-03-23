@@ -1,0 +1,5 @@
+---
+- name: Ensure shared Docker network exists
+  community.docker.docker_network:
+    name: "{{ observability_stack_network }}"
+    state: present
