@@ -1,0 +1,10 @@
+.DS_Store
+.env
+.env.*
+*.retry
+*.vault
+.ansible/
+venv/
+__pycache__/
+.pycache/
+inventory/generated_hosts.yml

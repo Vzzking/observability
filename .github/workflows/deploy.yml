@@ -1,0 +1,57 @@
+name: Deploy Observability
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Deployment environment"
+        type: choice
+        required: true
+        options:
+          - test
+          - prod
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      ANSIBLE_HOST_KEY_CHECKING: "false"
+      TARGET_INVENTORY_PATH: inventory/generated_hosts.yml
+      TARGET_HOSTS_JSON: ${{ inputs.environment == 'test' && secrets.TEST_HOSTS_JSON || secrets.PROD_HOSTS_JSON }}
+      ANSIBLE_SSH_PRIVATE_KEY: ${{ secrets.ANSIBLE_SSH_PRIVATE_KEY }}
+      ANSIBLE_REMOTE_USER: ${{ secrets.ANSIBLE_REMOTE_USER }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ansible-core pre-commit
+          ansible-galaxy collection install -r requirements.yml
+
+      - name: Run pre-commit checks
+        run: pre-commit run --all-files
+
+      - name: Prepare SSH key
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s' "$ANSIBLE_SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+
+      - name: Render dynamic inventory
+        run: python3 scripts/render_inventory.py
+
+      - name: Run Ansible playbook
+        run: |
+          ansible-playbook \
+            -i "$TARGET_INVENTORY_PATH" \
+            -e "target_env=${{ inputs.environment }}" \
+            -e "ansible_user=$ANSIBLE_REMOTE_USER" \
+            site.yml

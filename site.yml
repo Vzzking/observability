@@ -1,0 +1,8 @@
+---
+- name: Deploy observability stack
+  hosts: observability
+  become: true
+  gather_facts: true
+
+  roles:
+    - role: observability_stack
